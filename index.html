@@ -1,3 +1,10 @@
+Aqui está o arquivo `index.html` atualizado com todos os ajustes solicitados:
+
+1. **Ordem do menu superior e aba inicial:** **Recepção de Dados** em primeiro (e definida como tela inicial ao abrir), **Simulador de Compras** em segundo, **Dashboard & Financeiro** em terceiro e **Base de Dados** em último.
+2. **Remoção do Ponto Crítico:** Removido o painel *Status de Estoque & Ponto Crítico*, o KPI de alerta crítico, o badge "Crítico" e toda a lógica (`PONTO_CRITICO`, `renderCriticalStockTable`, `sendCriticalToSimulator`, `isCritico`) do script.
+3. **Simulador de Compras:** Removida a coluna **Total Saídas** da tabela (ajustando também a opção de ordenação para *Maior Média Mensal*).
+
+```html
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -125,19 +132,19 @@
           </div>
         </div>
 
-        <!-- Abas de Navegação -->
+        <!-- Abas de Navegação (Ordem Ajustada) -->
         <nav class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar" aria-label="Navegação Principal">
-          <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn tab-active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all">
-            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-            <span>Dashboard & Financeiro</span>
-          </button>
-          <button onclick="switchTab('recepcao')" id="nav-recepcao" class="nav-btn tab-inactive flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all">
+          <button onclick="switchTab('recepcao')" id="nav-recepcao" class="nav-btn tab-active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all">
             <i data-lucide="file-plus-2" class="w-4 h-4"></i>
             <span>Recepção de Dados</span>
           </button>
           <button onclick="switchTab('simulador')" id="nav-simulador" class="nav-btn tab-inactive flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all">
             <i data-lucide="shopping-cart" class="w-4 h-4"></i>
             <span>Simulador de Compras</span>
+          </button>
+          <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn tab-inactive flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Dashboard & Financeiro</span>
           </button>
           <button onclick="switchTab('base')" id="nav-base" class="nav-btn tab-inactive flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all">
             <i data-lucide="database" class="w-4 h-4"></i>
@@ -153,14 +160,202 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
     <!-- ===================================================================== -->
-    <!-- ABA 1: DASHBOARD & INTELIGÊNCIA FINANCEIRA                            -->
+    <!-- ABA 1: RECEPÇÃO DE DADOS (LANÇAMENTO EM LOTE)                         -->
     <!-- ===================================================================== -->
-    <section id="tab-dashboard" class="space-y-6">
+    <section id="tab-recepcao" class="space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Recepção de Dados (Lançamento em Lote)</h2>
+          <p class="text-sm text-slate-500">Preencha múltiplas movimentações de Entrada ou Saída. Ao salvar, apenas as linhas com Descritivo preenchido são gravadas na Base de Dados.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="fillAllRecepcaoToday()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-sm transition">
+            <i data-lucide="calendar-check" class="w-4 h-4 text-indigo-600"></i>
+            Data Hoje em Todas
+          </button>
+          <button onclick="addRecepcaoRows(1)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4 text-emerald-600"></i>
+            +1 Linha
+          </button>
+          <button onclick="clearRecepcaoForm()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 text-xs font-semibold shadow-sm transition">
+            <i data-lucide="eraser" class="w-4 h-4"></i>
+            Limpar Campos
+          </button>
+          <button onclick="salvarDados()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/20 transition">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            Salvar Dados na Base
+          </button>
+        </div>
+      </div>
+
+      <!-- Datalist de Itens Cadastrados para Autocomplete -->
+      <datalist id="catalogo-itens-datalist"></datalist>
+
+      <!-- Card da Grade de Recepção -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <div class="flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-indigo-600"></i>
+            <span>Dica: Ao selecionar um <strong>Descritivo</strong> existente, o <strong>Grupo</strong> e o último <strong>Valor Unitário</strong> (para Entradas) são preenchidos automaticamente.</span>
+          </div>
+          <div class="font-semibold text-slate-800">
+            Total do Lote Atual: <span id="recepcao-lote-total" class="text-indigo-600 text-sm">R$ 0,00</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[1080px]">
+            <thead class="bg-slate-100/80 text-[11px] font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="py-3 px-2.5 text-center w-10">Ln</th>
+                <th class="py-3 px-2.5 w-40">Data (dd/MM/yyyy)</th>
+                <th class="py-3 px-2.5 w-32">Movimentação</th>
+                <th class="py-3 px-2.5 w-32">Tipo</th>
+                <th class="py-3 px-2.5 min-w-[210px]">Descritivo (Col. E) *</th>
+                <th class="py-3 px-2.5 w-36">Grupo</th>
+                <th class="py-3 px-2.5 w-24 text-right">Qtd.</th>
+                <th class="py-3 px-2.5 w-28">Unidade</th>
+                <th class="py-3 px-2.5 w-32 text-right">Valor Unit. (R$)</th>
+                <th class="py-3 px-2.5 w-32 text-right bg-indigo-50/60 text-indigo-900" title="Fórmula protegida (=Qtd * Valor Unit.)">Valor Total (J)</th>
+                <th class="py-3 px-2.5 w-32">Responsável</th>
+                <th class="py-3 px-2 text-center w-10"></th>
+              </tr>
+            </thead>
+            <tbody id="recepcao-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+          </table>
+        </div>
+
+        <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span class="text-xs text-slate-500">* Linhas iniciam a partir da linha 5 (padrão da planilha). A coluna <strong>Valor Total</strong> é calculada automaticamente e protegida.</span>
+          <button onclick="salvarDados()" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            Salvar Dados na Base
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 2: SIMULADOR DE COMPRAS & MÉDIA DE CONSUMO                        -->
+    <!-- ===================================================================== -->
+    <section id="tab-simulador" class="hidden space-y-6">
+      <!-- Cabeçalho -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Simulador de Compras & Média de Consumo</h2>
+          <p class="text-sm text-slate-500">Planeje a reposição com base na média mensal histórica e preços unitários editáveis.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="suggestPurchaseByAverage()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            Sugerir Compra pela Média
+          </button>
+          <button onclick="resetSimulator()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold shadow-sm transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            Zerar Simulação
+          </button>
+        </div>
+      </div>
+
+      <!-- Painel Resumo Destacado da Simulação -->
+      <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-lg border border-indigo-900/50">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-center">
+          <div>
+            <span class="text-xs uppercase tracking-wider text-indigo-300 font-semibold">Itens na Lista de Compra</span>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span id="sim-selected-count" class="text-3xl font-extrabold text-white">0</span>
+              <span class="text-xs text-slate-300">produtos selecionados</span>
+            </div>
+          </div>
+
+          <div>
+            <span class="text-xs uppercase tracking-wider text-indigo-300 font-semibold">Valor Total Estimado</span>
+            <div id="sim-total-value" class="text-3xl font-extrabold text-emerald-400 mt-1">R$ 0,00</div>
+          </div>
+
+          <div>
+            <span class="text-xs uppercase tracking-wider text-indigo-300 font-semibold">Comparação vs. Média Mensal</span>
+            <div id="sim-vs-average" class="text-sm font-semibold mt-1.5 text-slate-200">R$ 0,00 (0% da média)</div>
+            <div class="w-full bg-slate-800 rounded-full h-2 mt-2 overflow-hidden">
+              <div id="sim-progress-bar" class="bg-emerald-400 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <button onclick="sendSimulationToRecepcao()" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs sm:text-sm shadow-md transition">
+              <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
+              Efetivar Compra na Recepção
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="copyShoppingList()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                Copiar Lista
+              </button>
+              <button onclick="exportSimulationCSV()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                CSV
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Filtros e Ordenação do Simulador -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="sim-search" oninput="renderSimulatorTable()" placeholder="Filtrar item ou grupo..." class="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-60">
+          </div>
+
+          <!-- Seletor de Ordenação -->
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+            <i data-lucide="arrow-up-down" class="w-4 h-4 text-indigo-600"></i>
+            <label for="sim-sort" class="text-xs font-semibold text-slate-600">Ordenar:</label>
+            <select id="sim-sort" onchange="renderSimulatorTable()" class="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer">
+              <option value="alpha">Ordem Alfabética (A–Z)</option>
+              <option value="media">Maior Média Mensal</option>
+            </select>
+          </div>
+
+          <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 bg-indigo-50/70 border border-indigo-100 px-3.5 py-2 rounded-xl cursor-pointer select-none">
+            <input type="checkbox" id="sim-filter-positive" onchange="renderSimulatorTable()" class="rounded text-indigo-600 focus:ring-indigo-500">
+            <span>Apenas quantidade &gt; 0 <code class="text-[11px] text-indigo-600 font-mono">(FILTER T&gt;0)</code></span>
+          </label>
+        </div>
+        <span class="text-xs text-slate-500">Preços unitários podem ser editados diretamente na tabela.</span>
+      </div>
+
+      <!-- Tabela do Simulador (Sem Coluna Total Saídas) -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[760px]">
+            <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="py-3.5 px-4">Item (Descritivo)</th>
+                <th class="py-3.5 px-3">Grupo</th>
+                <th class="py-3.5 px-3 text-right">Média / Mês</th>
+                <th class="py-3.5 px-3 text-right w-36">Preço Unit. (R$)</th>
+                <th class="py-3.5 px-3 text-center w-40">Quant. Compra</th>
+                <th class="py-3.5 px-4 text-right w-36 bg-indigo-50/50 text-indigo-900">Subtotal Estimado</th>
+              </tr>
+            </thead>
+            <tbody id="simulator-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 3: DASHBOARD & INTELIGÊNCIA FINANCEIRA                            -->
+    <!-- ===================================================================== -->
+    <section id="tab-dashboard" class="hidden space-y-6">
       <!-- Cabeçalho da Seção + Ações Rápidas -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Visão Geral & Inteligência Financeira</h2>
-          <p class="text-sm text-slate-500">Consolidado de gastos de entrada, médias mensais, curva ABC de itens e alertas de ponto crítico.</p>
+          <p class="text-sm text-slate-500">Consolidado de gastos de entrada, médias mensais e curva ABC de itens.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button onclick="switchTab('recepcao')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
@@ -174,8 +369,8 @@
         </div>
       </div>
 
-      <!-- KPIs Principais -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPIs Principais (3 Cards) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <!-- KPI 1: Gasto Total Acumulado -->
         <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition">
           <div class="flex items-center justify-between mb-3">
@@ -212,24 +407,6 @@
           </div>
           <div id="kpi-maior-mes" class="text-xl sm:text-2xl font-extrabold text-slate-900">R$ 0,00</div>
           <p id="kpi-menor-mes" class="text-xs text-slate-500 mt-1.5">Menor: --</p>
-        </div>
-
-        <!-- KPI 4: Itens em Ponto Crítico -->
-        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition cursor-pointer" onclick="document.getElementById('alertas-reposicao-card').scrollIntoView({behavior:'smooth'})">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Alerta Ponto Crítico</span>
-            <div id="kpi-critico-icon" class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <i data-lucide="alert-octagon" class="w-5 h-5"></i>
-            </div>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span id="kpi-critico-count" class="text-2xl sm:text-3xl font-extrabold text-rose-600">0</span>
-            <span class="text-xs font-medium text-slate-500">itens para repor</span>
-          </div>
-          <p class="text-xs text-indigo-600 font-medium mt-1.5 flex items-center gap-1">
-            <span>Ver lista de reposição</span>
-            <i data-lucide="arrow-down" class="w-3 h-3"></i>
-          </p>
         </div>
       </div>
 
@@ -317,234 +494,6 @@
               <tbody id="ranking-itens-body" class="divide-y divide-slate-100 text-sm"></tbody>
             </table>
           </div>
-        </div>
-      </div>
-
-      <!-- Painel de Monitoramento de Ponto Crítico (Estoque Atual vs Parâmetro) -->
-      <div id="alertas-reposicao-card" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <i data-lucide="shield-alert" class="w-5 h-5 text-rose-600"></i>
-              Status de Estoque & Ponto Crítico (Saldo Atual = Entradas - Saídas)
-            </h3>
-            <p class="text-xs text-slate-500">Itens destacados em vermelho atingiram ou estão abaixo do limite mínimo de segurança definido na planilha.</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 bg-slate-100 px-3 py-1.5 rounded-xl cursor-pointer">
-              <input type="checkbox" id="filter-only-critical" onchange="renderCriticalStockTable()" class="rounded text-indigo-600 focus:ring-indigo-500">
-              <span>Mostrar apenas críticos</span>
-            </label>
-            <button onclick="sendCriticalToSimulator()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition">
-              <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
-              Repor Críticos no Simulador
-            </button>
-          </div>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-              <tr>
-                <th class="py-3 px-4">Item (Descritivo)</th>
-                <th class="py-3 px-4">Grupo</th>
-                <th class="py-3 px-4 text-right">Entradas</th>
-                <th class="py-3 px-4 text-right">Saídas</th>
-                <th class="py-3 px-4 text-right">Saldo Atual</th>
-                <th class="py-3 px-4 text-right">Ponto Crítico</th>
-                <th class="py-3 px-4 text-center">Situação</th>
-              </tr>
-            </thead>
-            <tbody id="critical-stock-body" class="divide-y divide-slate-100 text-sm"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- ABA 2: RECEPÇÃO DE DADOS (LANÇAMENTO EM LOTE)                         -->
-    <!-- ===================================================================== -->
-    <section id="tab-recepcao" class="hidden space-y-6">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Recepção de Dados (Lançamento em Lote)</h2>
-          <p class="text-sm text-slate-500">Preencha múltiplas movimentações de Entrada ou Saída. Ao salvar, apenas as linhas com Descritivo preenchido são gravadas na Base de Dados.</p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="fillAllRecepcaoToday()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-sm transition">
-            <i data-lucide="calendar-check" class="w-4 h-4 text-indigo-600"></i>
-            Data Hoje em Todas
-          </button>
-          <button onclick="addRecepcaoRows(1)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-sm transition">
-            <i data-lucide="plus" class="w-4 h-4 text-emerald-600"></i>
-            +1 Linha
-          </button>
-          <button onclick="clearRecepcaoForm()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 text-xs font-semibold shadow-sm transition">
-            <i data-lucide="eraser" class="w-4 h-4"></i>
-            Limpar Campos
-          </button>
-          <button onclick="salvarDados()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/20 transition">
-            <i data-lucide="save" class="w-4 h-4"></i>
-            Salvar Dados na Base
-          </button>
-        </div>
-      </div>
-
-      <!-- Datalist de Itens Cadastrados para Autocomplete -->
-      <datalist id="catalogo-itens-datalist"></datalist>
-
-      <!-- Card da Grade de Recepção -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-          <div class="flex items-center gap-2">
-            <i data-lucide="info" class="w-4 h-4 text-indigo-600"></i>
-            <span>Dica: Ao selecionar um <strong>Descritivo</strong> existente, o <strong>Grupo</strong> e o último <strong>Valor Unitário</strong> (para Entradas) são preenchidos automaticamente.</span>
-          </div>
-          <div class="font-semibold text-slate-800">
-            Total do Lote Atual: <span id="recepcao-lote-total" class="text-indigo-600 text-sm">R$ 0,00</span>
-          </div>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse min-w-[1080px]">
-            <thead class="bg-slate-100/80 text-[11px] font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
-              <tr>
-                <th class="py-3 px-2.5 text-center w-10">Ln</th>
-                <th class="py-3 px-2.5 w-40">Data (dd/MM/yyyy)</th>
-                <th class="py-3 px-2.5 w-32">Movimentação</th>
-                <th class="py-3 px-2.5 w-32">Tipo</th>
-                <th class="py-3 px-2.5 min-w-[210px]">Descritivo (Col. E) *</th>
-                <th class="py-3 px-2.5 w-36">Grupo</th>
-                <th class="py-3 px-2.5 w-24 text-right">Qtd.</th>
-                <th class="py-3 px-2.5 w-28">Unidade</th>
-                <th class="py-3 px-2.5 w-32 text-right">Valor Unit. (R$)</th>
-                <th class="py-3 px-2.5 w-32 text-right bg-indigo-50/60 text-indigo-900" title="Fórmula protegida (=Qtd * Valor Unit.)">Valor Total (J)</th>
-                <th class="py-3 px-2.5 w-32">Responsável</th>
-                <th class="py-3 px-2 text-center w-10"></th>
-              </tr>
-            </thead>
-            <tbody id="recepcao-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
-          </table>
-        </div>
-
-        <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <span class="text-xs text-slate-500">* Linhas iniciam a partir da linha 5 (padrão da planilha). A coluna <strong>Valor Total</strong> é calculada automaticamente e protegida.</span>
-          <button onclick="salvarDados()" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
-            <i data-lucide="save" class="w-4 h-4"></i>
-            Salvar Dados na Base
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- ABA 3: SIMULADOR DE COMPRAS & MÉDIA DE CONSUMO                        -->
-    <!-- ===================================================================== -->
-    <section id="tab-simulador" class="hidden space-y-6">
-      <!-- Cabeçalho -->
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Simulador de Compras & Média de Consumo</h2>
-          <p class="text-sm text-slate-500">Planeje a reposição com base na média mensal histórica, volume de saídas e preços unitários editáveis.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="suggestPurchaseByAverage()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
-            <i data-lucide="sparkles" class="w-4 h-4"></i>
-            Sugerir Compra pela Média
-          </button>
-          <button onclick="resetSimulator()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold shadow-sm transition">
-            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-            Zerar Simulação
-          </button>
-        </div>
-      </div>
-
-      <!-- Painel Resumo Destacado da Simulação -->
-      <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-lg border border-indigo-900/50">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-center">
-          <div>
-            <span class="text-xs uppercase tracking-wider text-indigo-300 font-semibold">Itens na Lista de Compra</span>
-            <div class="flex items-baseline gap-2 mt-1">
-              <span id="sim-selected-count" class="text-3xl font-extrabold text-white">0</span>
-              <span class="text-xs text-slate-300">produtos selecionados</span>
-            </div>
-          </div>
-
-          <div>
-            <span class="text-xs uppercase tracking-wider text-indigo-300 font-semibold">Valor Total Estimado</span>
-            <div id="sim-total-value" class="text-3xl font-extrabold text-emerald-400 mt-1">R$ 0,00</div>
-          </div>
-
-          <div>
-            <span class="text-xs uppercase tracking-wider text-indigo-300 font-semibold">Comparação vs. Média Mensal</span>
-            <div id="sim-vs-average" class="text-sm font-semibold mt-1.5 text-slate-200">R$ 0,00 (0% da média)</div>
-            <div class="w-full bg-slate-800 rounded-full h-2 mt-2 overflow-hidden">
-              <div id="sim-progress-bar" class="bg-emerald-400 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-2">
-            <button onclick="sendSimulationToRecepcao()" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs sm:text-sm shadow-md transition">
-              <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
-              Efetivar Compra na Recepção
-            </button>
-            <div class="grid grid-cols-2 gap-2">
-              <button onclick="copyShoppingList()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition">
-                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                Copiar Lista
-              </button>
-              <button onclick="exportSimulationCSV()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                CSV
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Barra de Filtros e Ordenação do Simulador -->
-      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="relative">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-            <input type="text" id="sim-search" oninput="renderSimulatorTable()" placeholder="Filtrar item ou grupo..." class="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-60">
-          </div>
-
-          <!-- Seletor de Ordenação: Ordem Alfabética vs Mais Saídos -->
-          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
-            <i data-lucide="arrow-up-down" class="w-4 h-4 text-indigo-600"></i>
-            <label for="sim-sort" class="text-xs font-semibold text-slate-600">Ordenar:</label>
-            <select id="sim-sort" onchange="renderSimulatorTable()" class="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer">
-              <option value="alpha">Ordem Alfabética (A–Z)</option>
-              <option value="saidas">Mais Saídos (Maior Consumo)</option>
-            </select>
-          </div>
-
-          <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 bg-indigo-50/70 border border-indigo-100 px-3.5 py-2 rounded-xl cursor-pointer select-none">
-            <input type="checkbox" id="sim-filter-positive" onchange="renderSimulatorTable()" class="rounded text-indigo-600 focus:ring-indigo-500">
-            <span>Apenas quantidade &gt; 0 <code class="text-[11px] text-indigo-600 font-mono">(FILTER T&gt;0)</code></span>
-          </label>
-        </div>
-        <span class="text-xs text-slate-500">Preços unitários podem ser editados diretamente na tabela.</span>
-      </div>
-
-      <!-- Tabela do Simulador (Sem Saldo Atual) -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse min-w-[860px]">
-            <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-              <tr>
-                <th class="py-3.5 px-4">Item (Descritivo)</th>
-                <th class="py-3.5 px-3">Grupo</th>
-                <th class="py-3.5 px-3 text-right">Total Saídas</th>
-                <th class="py-3.5 px-3 text-right">Média / Mês</th>
-                <th class="py-3.5 px-3 text-right w-36">Preço Unit. (R$)</th>
-                <th class="py-3.5 px-3 text-center w-40">Quant. Compra</th>
-                <th class="py-3.5 px-4 text-right w-36 bg-indigo-50/50 text-indigo-900">Subtotal Estimado</th>
-              </tr>
-            </thead>
-            <tbody id="simulator-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
-          </table>
         </div>
       </div>
     </section>
@@ -646,33 +595,33 @@
   <!-- JAVASCRIPT COMPLETO COM OS 258 DADOS REAIS E LÓGICAS DA PLANILHA      -->
   <!-- ===================================================================== -->
   <script>
-    // 1. PARÂMETROS DE PONTO CRÍTICO DA PLANILHA
-    const PONTO_CRITICO = {
-      "Guardanapo": 1,
-      "Copo Transparente 150ml": 1,
-      "Bolacha Suiça": 0.25,
-      "Bala Canela": 0.25,
-      "Pirulito BigBig": 0.25,
-      "Biscoito Matutinha Amanteigada": 0.5,
-      "Bala Xaxa": 0.25,
-      "Biscoito Leite": 0.5,
-      "Biscoito Goiaba": 0.5,
-      "Pipoca Veneza Salgada": 10,
-      "Pipoca Doce": 5,
-      "Pipoca Salgada": 10,
-      "Bala 7Belos": 0.25,
-      "Biscoito Matutinha Cebola": 0.5,
-      "Biscoito Coco": 0.5,
-      "Chá": 0,
-      "Bala Azedinha": 0.25,
-      "Pipoca Veneza Doce": 5,
-      "Mexedor de Café": 0.25,
-      "Amendoim Salgado Tradicional": 10,
-      "Embare Caramelo": 0.25,
-      "Biscoito Amanteigado": 0.5,
-      "Biscoito Matutinha Carne de Sol": 0.5,
-      "Biscoito Chocolate": 0.5
-    };
+    // 1. CATÁLOGO BASE DE ITENS DA PLANILHA
+    const CATALOGO_ITENS_BASE = [
+      "Guardanapo",
+      "Copo Transparente 150ml",
+      "Bolacha Suiça",
+      "Bala Canela",
+      "Pirulito BigBig",
+      "Biscoito Matutinha Amanteigada",
+      "Bala Xaxa",
+      "Biscoito Leite",
+      "Biscoito Goiaba",
+      "Pipoca Veneza Salgada",
+      "Pipoca Doce",
+      "Pipoca Salgada",
+      "Bala 7Belos",
+      "Biscoito Matutinha Cebola",
+      "Biscoito Coco",
+      "Chá",
+      "Bala Azedinha",
+      "Pipoca Veneza Doce",
+      "Mexedor de Café",
+      "Amendoim Salgado Tradicional",
+      "Embare Caramelo",
+      "Biscoito Amanteigado",
+      "Biscoito Matutinha Carne de Sol",
+      "Biscoito Chocolate"
+    ];
 
     // 2. DADOS HISTÓRICOS COMPLETOS (258 REGISTROS REAIS DE Controle de Estoque_DGF.xlsx)
     const INITIAL_RAW_DATA = [
@@ -1129,7 +1078,7 @@
     }
 
     // =========================================================================
-    // MOTOR ANALÍTICO (CÁLCULO DE KPIs, SALDOS, MÉDIAS E RANKINGS)
+    // MOTOR ANALÍTICO (CÁLCULO DE KPIs, MÉDIAS E RANKINGS)
     // =========================================================================
     function computeAnalytics() {
       let gastoTotal = 0;
@@ -1137,7 +1086,7 @@
       const groupMap = {};
       const itemMap = {};
 
-      Object.keys(PONTO_CRITICO).forEach(nome => {
+      CATALOGO_ITENS_BASE.forEach(nome => {
         itemMap[nome] = {
           nome,
           grupo: '',
@@ -1149,8 +1098,7 @@
           qtdComprada: 0,
           ultimoPrecoUnit: 0,
           somaPrecoUnit: 0,
-          contagemEntradas: 0,
-          pontoCritico: PONTO_CRITICO[nome]
+          contagemEntradas: 0
         };
       });
 
@@ -1170,8 +1118,7 @@
             qtdComprada: 0,
             ultimoPrecoUnit: 0,
             somaPrecoUnit: 0,
-            contagemEntradas: 0,
-            pontoCritico: PONTO_CRITICO[desc] ?? 0
+            contagemEntradas: 0
           };
         }
 
@@ -1225,16 +1172,12 @@
       const menorMes = monthsRanking[monthsRanking.length - 1] || { labelCompleto: '-', total: 0 };
 
       const itemsList = Object.values(itemMap).map(it => {
-        const saldoAtual = Number((it.entradasQtd - it.saidasQtd).toFixed(4));
         const mediaConsumoMensal = it.entradasQtd / numMeses;
         const precoMedio = it.contagemEntradas > 0 ? (it.somaPrecoUnit / it.contagemEntradas) : 0;
-        const isCritico = saldoAtual <= it.pontoCritico;
         return {
           ...it,
-          saldoAtual,
           mediaConsumoMensal,
-          precoMedio,
-          isCritico
+          precoMedio
         };
       });
 
@@ -1264,7 +1207,7 @@
     // NAVEGAÇÃO ENTRE ABAS
     // =========================================================================
     function switchTab(tabId) {
-      const tabs = ['dashboard', 'recepcao', 'simulador', 'base'];
+      const tabs = ['recepcao', 'simulador', 'dashboard', 'base'];
       tabs.forEach(t => {
         const section = document.getElementById(`tab-${t}`);
         const btn = document.getElementById(`nav-${t}`);
@@ -1286,7 +1229,7 @@
     }
 
     // =========================================================================
-    // RENDERIZAÇÃO DA ABA 1: DASHBOARD & INTELIGÊNCIA FINANCEIRA
+    // RENDERIZAÇÃO DA ABA 3: DASHBOARD & INTELIGÊNCIA FINANCEIRA
     // =========================================================================
     function renderDashboard() {
       const stats = computeAnalytics();
@@ -1301,8 +1244,6 @@
       document.getElementById('kpi-maior-mes').textContent = `${stats.maiorMes.labelCompleto} (${formatBRL(stats.maiorMes.total)})`;
       document.getElementById('kpi-menor-mes').textContent = `Menor gasto: ${stats.menorMes.labelCompleto} (${formatBRL(stats.menorMes.total)})`;
 
-      const criticos = stats.itemsList.filter(i => i.isCritico);
-      document.getElementById('kpi-critico-count').textContent = criticos.length;
       document.getElementById('chart-avg-badge').textContent = `Média Mensal: ${formatBRL(stats.mediaMensal)}`;
 
       renderCharts(stats);
@@ -1358,47 +1299,6 @@
             <td class="py-3 px-4 text-right">
               <span class="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">${sharePct.toFixed(1)}%</span>
             </td>
-          </tr>
-        `;
-      }).join('');
-
-      renderCriticalStockTable(stats);
-    }
-
-    function renderCriticalStockTable(precomputedStats = null) {
-      const stats = precomputedStats || computeAnalytics();
-      const onlyCritical = document.getElementById('filter-only-critical').checked;
-
-      let list = [...stats.itemsList].sort((a, b) => {
-        if (a.isCritico !== b.isCritico) return a.isCritico ? -1 : 1;
-        return a.nome.localeCompare(b.nome);
-      });
-
-      if (onlyCritical) {
-        list = list.filter(i => i.isCritico);
-      }
-
-      const tbody = document.getElementById('critical-stock-body');
-      if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-sm text-slate-500">Nenhum item em estado crítico no momento.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = list.map(it => {
-        const rowClass = it.isCritico ? 'bg-rose-50/40 hover:bg-rose-50/70' : 'hover:bg-slate-50';
-        const statusBadge = it.isCritico
-          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>Repor Estoque</span>`
-          : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Estoque OK</span>`;
-
-        return `
-          <tr class="${rowClass} transition">
-            <td class="py-3 px-4 font-semibold text-slate-800">${it.nome}</td>
-            <td class="py-3 px-4 text-xs text-slate-500">${it.grupo}</td>
-            <td class="py-3 px-4 text-right text-slate-600">${formatNum(it.entradasQtd)}</td>
-            <td class="py-3 px-4 text-right text-slate-600">${formatNum(it.saidasQtd)}</td>
-            <td class="py-3 px-4 text-right font-bold ${it.isCritico ? 'text-rose-600' : 'text-slate-900'}">${formatNum(it.saldoAtual)} ${it.unidade}</td>
-            <td class="py-3 px-4 text-right text-xs font-medium text-slate-500">&le; ${formatNum(it.pontoCritico)}</td>
-            <td class="py-3 px-4 text-center">${statusBadge}</td>
           </tr>
         `;
       }).join('');
@@ -1509,7 +1409,7 @@
     }
 
     // =========================================================================
-    // ABA 2: RECEPÇÃO DE DADOS
+    // ABA 1: RECEPÇÃO DE DADOS
     // =========================================================================
     function createEmptyRecepcaoRow() {
       return {
@@ -1565,7 +1465,7 @@
     function updateCatalogDatalist() {
       const datalist = document.getElementById('catalogo-itens-datalist');
       const uniqueNames = Array.from(new Set([
-        ...Object.keys(PONTO_CRITICO),
+        ...CATALOGO_ITENS_BASE,
         ...baseDados.map(r => r.descritivo)
       ])).sort();
 
@@ -1762,7 +1662,7 @@
     }
 
     // =========================================================================
-    // ABA 3: SIMULADOR DE COMPRAS & MÉDIA DE CONSUMO
+    // ABA 2: SIMULADOR DE COMPRAS & MÉDIA DE CONSUMO
     // =========================================================================
     function ensureSimulatorState(itemsList) {
       itemsList.forEach(it => {
@@ -1785,9 +1685,9 @@
 
       let items = [...stats.itemsList];
 
-      // Ordenação: Ordem Alfabética ou Mais Saídos
-      if (sortMode === 'saidas') {
-        items.sort((a, b) => b.saidasQtd - a.saidasQtd || a.nome.localeCompare(b.nome));
+      // Ordenação: Ordem Alfabética ou Maior Média Mensal
+      if (sortMode === 'media') {
+        items.sort((a, b) => b.mediaConsumoMensal - a.mediaConsumoMensal || a.nome.localeCompare(b.nome));
       } else {
         items.sort((a, b) => a.nome.localeCompare(b.nome));
       }
@@ -1805,7 +1705,7 @@
 
       const tbody = document.getElementById('simulator-tbody');
       if (items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-sm text-slate-500">Nenhum item encontrado com os filtros atuais.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-sm text-slate-500">Nenhum item encontrado com os filtros atuais.</td></tr>`;
       } else {
         tbody.innerHTML = items.map(it => {
           const state = simulatorState[it.nome];
@@ -1816,13 +1716,9 @@
           return `
             <tr class="${isSelected ? 'bg-indigo-50/40' : 'hover:bg-slate-50'} transition">
               <td class="py-3 px-4">
-                <div class="font-semibold text-slate-800 flex items-center gap-2">
-                  <span>${it.nome}</span>
-                  ${it.isCritico ? '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-100 text-rose-700">Crítico</span>' : ''}
-                </div>
+                <div class="font-semibold text-slate-800">${it.nome}</div>
               </td>
               <td class="py-3 px-3 text-xs text-slate-600">${it.grupo}</td>
-              <td class="py-3 px-3 text-right font-medium text-slate-700">${formatNum(it.saidasQtd)} ${it.unidade.slice(0,3)}.</td>
               <td class="py-3 px-3 text-right font-medium text-indigo-700">${formatNum(it.mediaConsumoMensal, 2)} / mês</td>
               <td class="py-3 px-3 text-right">
                 <input type="number" step="0.01" min="0" value="${state.unitPrice}"
@@ -1899,7 +1795,6 @@
         : 'bg-amber-400 h-2 rounded-full transition-all duration-300';
     }
 
-    // Sugere diretamente a média de consumo mensal (considerando estoque zerado/próximo de zero na compra)
     function suggestPurchaseByAverage() {
       const stats = computeAnalytics();
       ensureSimulatorState(stats.itemsList);
@@ -1915,25 +1810,6 @@
 
       renderSimulatorTable();
       showToast(`Sugestão calculada para ${countSuggested} itens com base na média mensal!`, 'success');
-    }
-
-    function sendCriticalToSimulator() {
-      const stats = computeAnalytics();
-      ensureSimulatorState(stats.itemsList);
-
-      let count = 0;
-      stats.itemsList.forEach(it => {
-        if (it.isCritico) {
-          const sug = Math.max(1, Math.ceil(it.mediaConsumoMensal || it.pontoCritico || 1));
-          simulatorState[it.nome].qty = sug;
-          count++;
-        }
-      });
-
-      switchTab('simulador');
-      document.getElementById('sim-filter-positive').checked = true;
-      renderSimulatorTable();
-      showToast(`${count} itens críticos enviados para o Simulador de Compras.`, 'info');
     }
 
     function resetSimulator() {
@@ -2189,3 +2065,5 @@
   </script>
 </body>
 </html>
+
+```
